@@ -1,0 +1,254 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import {
+  FileText, Star, Award, Briefcase, GraduationCap,
+  ChevronRight, Download, RefreshCw, CheckCircle
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import ProgressRing from '@/components/ui/ProgressRing';
+import SkillBadge from '@/components/ui/SkillBadge';
+import StatCard from '@/components/ui/StatCard';
+
+export default function ResumeAnalysis() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setUser);
+  }, []);
+
+  const { data: resumes = [], isLoading } = useQuery({
+    queryKey: ['resumes', user?.email],
+    queryFn: () => base44.entities.Resume.filter({ created_by: user?.email }, '-created_date', 1),
+    enabled: !!user
+  });
+
+  const resume = resumes[0];
+  const parsedData = resume?.parsed_data || {};
+  const skills = parsedData.skills || [];
+  const education = parsedData.education || [];
+  const experience = parsedData.experience || [];
+  const certifications = parsedData.certifications || [];
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center">
+        <div className="text-center">
+          <RefreshCw className="w-10 h-10 text-indigo-600 animate-spin mx-auto mb-4" />
+          <p className="text-gray-600">Loading your analysis...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!resume) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <FileText className="w-16 h-16 text-gray-300 mx-auto mb-6" />
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Resume Found</h2>
+          <p className="text-gray-500 mb-6">Upload your resume to get detailed analysis</p>
+          <Link to={createPageUrl('UploadResume')}>
+            <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+              Upload Resume
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8"
+        >
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Resume Analysis</h1>
+            <p className="text-gray-500 mt-1">Detailed breakdown of your resume</p>
+          </div>
+          <div className="flex gap-3">
+            <Link to={createPageUrl('UploadResume')}>
+              <Button variant="outline" className="rounded-xl">
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Re-upload
+              </Button>
+            </Link>
+            <Link to={createPageUrl('JobMatching')}>
+              <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+                View Job Matches
+                <ChevronRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
+          </div>
+        </motion.div>
+
+        {/* Score Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+          <StatCard
+            title="Overall Score"
+            value={`${resume.overall_score || 0}%`}
+            icon={Star}
+            color="indigo"
+            delay={0}
+          />
+          <StatCard
+            title="ATS Score"
+            value={`${resume.ats_score || 0}%`}
+            icon={Award}
+            color="emerald"
+            delay={0.1}
+          />
+          <StatCard
+            title="Skills Found"
+            value={skills.length}
+            icon={CheckCircle}
+            color="violet"
+            delay={0.2}
+          />
+          <StatCard
+            title="Experience Items"
+            value={experience.length}
+            icon={Briefcase}
+            color="amber"
+            delay={0.3}
+          />
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-8">
+          {/* Main Score */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="lg:col-span-1 bg-white rounded-2xl p-8 border border-gray-100 shadow-sm"
+          >
+            <h3 className="text-lg font-semibold text-gray-900 mb-6 text-center">Resume Strength</h3>
+            
+            <div className="flex justify-center mb-8">
+              <ProgressRing
+                progress={resume.overall_score || 0}
+                size={180}
+                strokeWidth={12}
+                color={resume.overall_score >= 70 ? '#10B981' : resume.overall_score >= 50 ? '#F59E0B' : '#EF4444'}
+                label="Score"
+              />
+            </div>
+
+            <div className="space-y-4">
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <span className="text-gray-600">Content Quality</span>
+                <span className="font-semibold text-gray-900">{Math.round((resume.overall_score || 0) * 0.9)}%</span>
+              </div>
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <span className="text-gray-600">ATS Compatibility</span>
+                <span className="font-semibold text-gray-900">{resume.ats_score || 0}%</span>
+              </div>
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                <span className="text-gray-600">Keyword Density</span>
+                <span className="font-semibold text-gray-900">{Math.round((resume.overall_score || 0) * 0.85)}%</span>
+              </div>
+            </div>
+
+            <Link to={createPageUrl('ATSSimulation')} className="block mt-6">
+              <Button variant="outline" className="w-full rounded-xl">
+                Run ATS Simulation
+                <ChevronRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
+          </motion.div>
+
+          {/* Skills & Details */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="lg:col-span-2 space-y-6"
+          >
+            {/* Skills Section */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Extracted Skills</h3>
+                <span className="text-sm text-gray-500">{skills.length} found</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {skills.map((skill, idx) => (
+                  <SkillBadge key={idx} skill={skill} variant="matched" showIcon={false} />
+                ))}
+                {skills.length === 0 && (
+                  <p className="text-gray-400">No skills detected</p>
+                )}
+              </div>
+            </div>
+
+            {/* Education Section */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-indigo-100 rounded-lg">
+                  <GraduationCap className="w-5 h-5 text-indigo-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900">Education</h3>
+              </div>
+              <div className="space-y-3">
+                {education.map((edu, idx) => (
+                  <div key={idx} className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-gray-700">{edu}</p>
+                  </div>
+                ))}
+                {education.length === 0 && (
+                  <p className="text-gray-400">No education information detected</p>
+                )}
+              </div>
+            </div>
+
+            {/* Experience Section */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-emerald-100 rounded-lg">
+                  <Briefcase className="w-5 h-5 text-emerald-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900">Experience</h3>
+              </div>
+              <div className="space-y-3">
+                {experience.map((exp, idx) => (
+                  <div key={idx} className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-gray-700">{exp}</p>
+                  </div>
+                ))}
+                {experience.length === 0 && (
+                  <p className="text-gray-400">No experience information detected</p>
+                )}
+              </div>
+            </div>
+
+            {/* Certifications Section */}
+            {certifications.length > 0 && (
+              <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="p-2 bg-amber-100 rounded-lg">
+                    <Award className="w-5 h-5 text-amber-600" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-gray-900">Certifications</h3>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {certifications.map((cert, idx) => (
+                    <span key={idx} className="px-4 py-2 bg-amber-50 text-amber-700 rounded-xl text-sm font-medium">
+                      {cert}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}

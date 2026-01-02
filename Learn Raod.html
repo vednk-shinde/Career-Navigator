@@ -1,0 +1,163 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { ArrowLeft, BookOpen, FileText, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import LearningRoadmapComponent from '@/components/learning/LearningRoadmap';
+
+export default function LearningRoadmap() {
+  const [user, setUser] = useState(null);
+  const [selectedRoleId, setSelectedRoleId] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setUser);
+  }, []);
+
+  const { data: resumes = [] } = useQuery({
+    queryKey: ['resumes', user?.email],
+    queryFn: () => base44.entities.Resume.filter({ created_by: user?.email }, '-created_date', 1),
+    enabled: !!user
+  });
+
+  const { data: jobRoles = [] } = useQuery({
+    queryKey: ['jobRoles'],
+    queryFn: () => base44.entities.JobRole.list()
+  });
+
+  const { data: jobMatches = [], isLoading } = useQuery({
+    queryKey: ['jobMatches', user?.email],
+    queryFn: () => base44.entities.JobMatch.filter({ created_by: user?.email }),
+    enabled: !!user
+  });
+
+  const resume = resumes[0];
+
+  // Auto-select first role with matches
+  useEffect(() => {
+    if (jobMatches.length > 0 && !selectedRoleId) {
+      const bestMatch = jobMatches.sort((a, b) => b.match_percentage - a.match_percentage)[0];
+      setSelectedRoleId(bestMatch.job_role_id);
+    }
+  }, [jobMatches, selectedRoleId]);
+
+  const selectedMatch = jobMatches.find(m => m.job_role_id === selectedRoleId);
+  const selectedRole = jobRoles.find(r => r.id === selectedRoleId);
+
+  if (!resume) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <FileText className="w-16 h-16 text-gray-300 mx-auto mb-6" />
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Resume Found</h2>
+          <p className="text-gray-500 mb-6">Upload your resume to get a learning roadmap</p>
+          <Link to={createPageUrl('UploadResume')}>
+            <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+              Upload Resume
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <Link to={createPageUrl('Dashboard')}>
+            <Button variant="ghost" className="-ml-2 text-gray-600 mb-4">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Dashboard
+            </Button>
+          </Link>
+          
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Learning Roadmap</h1>
+              <p className="text-gray-500 mt-1">Your personalized skill development plan</p>
+            </div>
+            
+            <Select value={selectedRoleId || ''} onValueChange={setSelectedRoleId}>
+              <SelectTrigger className="w-full md:w-64 h-12 rounded-xl bg-white">
+                <SelectValue placeholder="Select a job role" />
+              </SelectTrigger>
+              <SelectContent>
+                {jobRoles.map(role => (
+                  <SelectItem key={role.id} value={role.id}>
+                    {role.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </motion.div>
+
+        {/* Selected Role Info */}
+        {selectedRole && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white mb-8"
+          >
+            <p className="text-indigo-200 text-sm mb-1">Learning path for</p>
+            <h2 className="text-2xl font-bold">{selectedRole.title}</h2>
+            {selectedMatch && (
+              <p className="text-indigo-100 mt-2">
+                {selectedMatch.missing_skills?.length || 0} skills to learn • 
+                Current match: {selectedMatch.match_percentage}%
+              </p>
+            )}
+          </motion.div>
+        )}
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
+          </div>
+        ) : selectedMatch ? (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl p-6 md:p-8 border border-gray-100 shadow-sm"
+          >
+            <LearningRoadmapComponent
+              missingSkills={selectedMatch.missing_skills || []}
+              weeks={Math.max(4, (selectedMatch.missing_skills?.length || 0) * 2)}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-20 bg-white rounded-2xl border-2 border-dashed border-gray-200"
+          >
+            <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-gray-600 mb-2">No Roadmap Available</h3>
+            <p className="text-gray-500 mb-6">Generate job matches first to get your learning roadmap</p>
+            <Link to={createPageUrl('JobMatching')}>
+              <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+                Go to Job Matching
+              </Button>
+            </Link>
+          </motion.div>
+        )}
+      </div>
+    </div>
+  );
+}

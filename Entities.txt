@@ -1,0 +1,245 @@
+RESUME:
+{
+  "name": "Resume",
+  "type": "object",
+  "properties": {
+    "file_url": {
+      "type": "string",
+      "description": "URL of the uploaded resume PDF"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Original file name"
+    },
+    "parsed_data": {
+      "type": "object",
+      "description": "Extracted resume data",
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "education": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "experience": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "certifications": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "overall_score": {
+      "type": "number",
+      "description": "Overall resume quality score 0-100"
+    },
+    "ats_score": {
+      "type": "number",
+      "description": "ATS compatibility score 0-100"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "uploaded",
+        "parsing",
+        "parsed",
+        "error"
+      ],
+      "default": "uploaded"
+    }
+  },
+  "required": [
+    "file_url",
+    "file_name"
+  ]
+}
+JOB ROLE:
+{
+  "name": "JobRole",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Job role title"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Engineering",
+        "Data Science",
+        "Design",
+        "Product",
+        "Marketing",
+        "Operations"
+      ],
+      "description": "Job category"
+    },
+    "description": {
+      "type": "string",
+      "description": "Brief role description"
+    },
+    "required_skills": {
+      "type": "array",
+      "description": "Required skills with weights",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "critical",
+              "important",
+              "nice-to-have"
+            ]
+          }
+        }
+      }
+    },
+    "experience_level": {
+      "type": "string",
+      "enum": [
+        "Entry",
+        "Junior",
+        "Mid",
+        "Senior"
+      ],
+      "default": "Entry"
+    },
+    "salary_range": {
+      "type": "string",
+      "description": "Expected salary range"
+    }
+  },
+  "required": [
+    "title",
+    "category",
+    "required_skills"
+  ]
+}
+JOB MATCH:
+{
+  "name": "JobMatch",
+  "type": "object",
+  "properties": {
+    "resume_id": {
+      "type": "string",
+      "description": "Reference to the resume"
+    },
+    "job_role_id": {
+      "type": "string",
+      "description": "Reference to the job role"
+    },
+    "match_percentage": {
+      "type": "number",
+      "description": "How well the resume matches the job 0-100"
+    },
+    "matched_skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Skills that match the job requirements"
+    },
+    "missing_skills": {
+      "type": "array",
+      "description": "Skills missing for this role",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "learning_resources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "improvement_suggestions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "resume_id",
+    "job_role_id",
+    "match_percentage"
+  ]
+}
+LEARNING:
+{
+  "name": "LearningResource",
+  "type": "object",
+  "properties": {
+    "skill": {
+      "type": "string",
+      "description": "Skill this resource teaches"
+    },
+    "title": {
+      "type": "string",
+      "description": "Resource title"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "course",
+        "tutorial",
+        "book",
+        "project",
+        "certification"
+      ],
+      "description": "Type of learning resource"
+    },
+    "url": {
+      "type": "string",
+      "description": "Link to the resource"
+    },
+    "duration": {
+      "type": "string",
+      "description": "Estimated time to complete"
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": [
+        "beginner",
+        "intermediate",
+        "advanced"
+      ]
+    },
+    "provider": {
+      "type": "string",
+      "description": "Platform or provider name"
+    }
+  },
+  "required": [
+    "skill",
+    "title",
+    "type"
+  ]
+}

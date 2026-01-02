@@ -1,0 +1,202 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { ArrowLeft, Compass, FileText, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import CareerSwitchSuggestions from '@/components/careers/CareerSwitchSuggestions';
+
+export default function CareerSwitch() {
+  const [user, setUser] = useState(null);
+  const [selectedRoleId, setSelectedRoleId] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setUser);
+  }, []);
+
+  const { data: resumes = [] } = useQuery({
+    queryKey: ['resumes', user?.email],
+    queryFn: () => base44.entities.Resume.filter({ created_by: user?.email }, '-created_date', 1),
+    enabled: !!user
+  });
+
+  const { data: jobRoles = [] } = useQuery({
+    queryKey: ['jobRoles'],
+    queryFn: () => base44.entities.JobRole.list()
+  });
+
+  const { data: jobMatches = [], isLoading } = useQuery({
+    queryKey: ['jobMatches', user?.email],
+    queryFn: () => base44.entities.JobMatch.filter({ created_by: user?.email }),
+    enabled: !!user
+  });
+
+  const resume = resumes[0];
+  const userSkills = resume?.parsed_data?.skills || [];
+
+  // Auto-select the best match initially
+  useEffect(() => {
+    if (jobMatches.length > 0 && !selectedRoleId) {
+      const bestMatch = jobMatches.sort((a, b) => b.match_percentage - a.match_percentage)[0];
+      setSelectedRoleId(bestMatch.job_role_id);
+    }
+  }, [jobMatches, selectedRoleId]);
+
+  // Get the selected role's match data
+  const selectedMatch = jobMatches.find(m => m.job_role_id === selectedRoleId);
+  const selectedRole = jobRoles.find(r => r.id === selectedRoleId);
+  const selectedRoleSkills = selectedMatch?.matched_skills || [];
+
+  // Generate alternative role suggestions based on the SELECTED role
+  const alternativeRoles = jobMatches
+    .filter(m => {
+      // Exclude the currently selected role
+      if (m.job_role_id === selectedRoleId) return false;
+      
+      // Calculate skill overlap with selected role
+      const roleSkills = m.matched_skills || [];
+      const overlapCount = roleSkills.filter(skill => 
+        selectedRoleSkills.some(s => s.toLowerCase() === skill.toLowerCase())
+      ).length;
+      
+      // Show roles with at least 2 overlapping skills or 30%+ match
+      return overlapCount >= 2 || m.match_percentage >= 30;
+    })
+    .sort((a, b) => {
+      // Sort by skill overlap with selected role
+      const overlapA = (a.matched_skills || []).filter(skill => 
+        selectedRoleSkills.some(s => s.toLowerCase() === skill.toLowerCase())
+      ).length;
+      const overlapB = (b.matched_skills || []).filter(skill => 
+        selectedRoleSkills.some(s => s.toLowerCase() === skill.toLowerCase())
+      ).length;
+      return overlapB - overlapA;
+    })
+    .slice(0, 6)
+    .map(match => {
+      const role = jobRoles.find(r => r.id === match.job_role_id);
+      if (!role) return null;
+      
+      // Calculate overlap with selected role
+      const roleSkills = match.matched_skills || [];
+      const overlapSkills = roleSkills.filter(skill => 
+        selectedRoleSkills.some(s => s.toLowerCase() === skill.toLowerCase())
+      );
+      
+      return {
+        id: role.id,
+        title: role.title,
+        category: role.category,
+        description: role.description,
+        matchPercentage: match.match_percentage,
+        matchingSkills: overlapSkills,
+        skillsToLearn: (match.missing_skills || []).map(s => typeof s === 'string' ? s : s.skill),
+        trending: match.match_percentage > 50
+      };
+    })
+    .filter(Boolean);
+
+  if (!resume) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <FileText className="w-16 h-16 text-gray-300 mx-auto mb-6" />
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Resume Found</h2>
+          <p className="text-gray-500 mb-6">Upload your resume to discover career opportunities</p>
+          <Link to={createPageUrl('UploadResume')}>
+            <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+              Upload Resume
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <Link to={createPageUrl('Dashboard')}>
+            <Button variant="ghost" className="-ml-2 text-gray-600 mb-4">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Dashboard
+            </Button>
+          </Link>
+          
+          <h1 className="text-3xl font-bold text-gray-900">Career Switch Opportunities</h1>
+          <p className="text-gray-500 mt-1">
+            Explore alternative roles based on your transferable skills
+          </p>
+        </motion.div>
+
+        {/* Current Reference Role */}
+        {selectedRole && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white mb-6"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-indigo-200 text-sm mb-1">Exploring alternatives for</p>
+                <h2 className="text-2xl font-bold">{selectedRole.title}</h2>
+                <p className="text-indigo-100 mt-1">
+                  {selectedRoleSkills.length} transferable skills • {selectedMatch?.match_percentage}% match
+                </p>
+              </div>
+              <Link to={createPageUrl(`JobDetails?id=${selectedRoleId}`)}>
+                <Button variant="outline" className="border-white text-white hover:bg-white/10">
+                  View Details
+                </Button>
+              </Link>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Content */}
+        {isLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
+          </div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-white rounded-2xl p-6 md:p-8 border border-gray-100 shadow-sm"
+          >
+            <CareerSwitchSuggestions
+              currentRole={selectedRole?.title}
+              userSkills={selectedRoleSkills}
+              alternativeRoles={alternativeRoles}
+              onRoleClick={(roleId) => setSelectedRoleId(roleId)}
+            />
+          </motion.div>
+        )}
+
+        {/* Info Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="mt-8 bg-gradient-to-br from-violet-50 to-indigo-50 rounded-2xl p-6 border border-violet-100"
+        >
+          <h3 className="font-semibold text-violet-900 mb-3">💡 How It Works</h3>
+          <ul className="space-y-2 text-violet-700 text-sm">
+            <li>• Click on any alternative role to explore its career switch options</li>
+            <li>• We show roles with overlapping skills for easier transitions</li>
+            <li>• Each card displays the transferable skills and skills to learn</li>
+            <li>• Keep clicking to explore different career paths dynamically</li>
+          </ul>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

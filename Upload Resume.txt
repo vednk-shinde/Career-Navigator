@@ -1,0 +1,184 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { 
+  FileText, CheckCircle, Clock, Sparkles, 
+  ArrowRight, Shield, Zap, Target
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import ResumeUploader from '@/components/resume/ResumeUploader';
+
+export default function UploadResume() {
+  const navigate = useNavigate();
+  const [uploadedResumeId, setUploadedResumeId] = useState(null);
+
+  const handleUploadComplete = (resumeId) => {
+    setUploadedResumeId(resumeId);
+    // Navigate to analysis after a brief delay
+    setTimeout(() => {
+      navigate(createPageUrl('ResumeAnalysis'));
+    }, 2000);
+  };
+
+  const features = [
+    {
+      icon: Zap,
+      title: 'AI-Powered Analysis',
+      desc: 'Advanced NLP extracts skills, experience, and education'
+    },
+    {
+      icon: Target,
+      title: 'Job Matching',
+      desc: 'Match your profile against 100+ job roles'
+    },
+    {
+      icon: Shield,
+      title: 'ATS Simulation',
+      desc: 'See how recruiters\' systems read your resume'
+    },
+    {
+      icon: Sparkles,
+      title: 'Learning Roadmap',
+      desc: 'Get personalized skill development plans'
+    }
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center mb-12"
+        >
+          <div className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 rounded-full text-indigo-700 font-medium text-sm mb-6">
+            <Sparkles className="w-4 h-4" />
+            AI-Powered Resume Intelligence
+          </div>
+          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-4">
+            Upload Your Resume
+          </h1>
+          <p className="text-xl text-gray-500 max-w-2xl mx-auto">
+            Get instant insights on your resume strength, job compatibility, 
+            and a personalized roadmap to your dream career
+          </p>
+        </motion.div>
+
+        <div className="grid lg:grid-cols-2 gap-12 items-start">
+          {/* Upload Section */}
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            <div className="bg-white rounded-3xl p-8 shadow-xl shadow-indigo-100/50 border border-gray-100">
+              <ResumeUploader onUploadComplete={handleUploadComplete} />
+              
+              {uploadedResumeId && (
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-6 text-center"
+                >
+                  <Button 
+                    onClick={() => navigate(createPageUrl('ResumeAnalysis'))}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-12 px-8"
+                  >
+                    View Analysis Results
+                    <ArrowRight className="w-5 h-5 ml-2" />
+                  </Button>
+                </motion.div>
+              )}
+            </div>
+
+            {/* Process Steps */}
+            <div className="mt-8 space-y-4">
+              {[
+                { step: 1, title: 'Upload PDF', desc: 'Drop your resume file', done: true },
+                { step: 2, title: 'AI Analysis', desc: 'Skills & experience extraction', done: uploadedResumeId },
+                { step: 3, title: 'Job Matching', desc: 'Find your best-fit roles', done: false },
+                { step: 4, title: 'Get Roadmap', desc: 'Personalized improvement plan', done: false }
+              ].map((item, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.3 + idx * 0.1 }}
+                  className="flex items-center gap-4"
+                >
+                  <div className={`
+                    w-10 h-10 rounded-full flex items-center justify-center font-semibold
+                    ${item.done ? 'bg-emerald-100 text-emerald-600' : 'bg-gray-100 text-gray-400'}
+                  `}>
+                    {item.done ? <CheckCircle className="w-5 h-5" /> : item.step}
+                  </div>
+                  <div>
+                    <p className={`font-medium ${item.done ? 'text-gray-900' : 'text-gray-500'}`}>
+                      {item.title}
+                    </p>
+                    <p className="text-sm text-gray-400">{item.desc}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Features Section */}
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+            className="space-y-6"
+          >
+            <h2 className="text-2xl font-bold text-gray-900 mb-6">
+              What You'll Get
+            </h2>
+            
+            {features.map((feature, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 + idx * 0.1 }}
+                whileHover={{ x: 8 }}
+                className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-all duration-300"
+              >
+                <div className="flex items-start gap-4">
+                  <div className="p-3 bg-indigo-50 rounded-xl">
+                    <feature.icon className="w-6 h-6 text-indigo-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-1">{feature.title}</h3>
+                    <p className="text-gray-500">{feature.desc}</p>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+
+            {/* Stats */}
+            <div className="grid grid-cols-3 gap-4 mt-8">
+              {[
+                { value: '50+', label: 'Skills Detected' },
+                { value: '100+', label: 'Job Roles' },
+                { value: '< 30s', label: 'Analysis Time' }
+              ].map((stat, idx) => (
+                <motion.div
+                  key={idx}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.6 + idx * 0.1 }}
+                  className="text-center p-4 bg-gradient-to-br from-indigo-50 to-violet-50 rounded-2xl"
+                >
+                  <p className="text-2xl font-bold text-indigo-700">{stat.value}</p>
+                  <p className="text-sm text-gray-500">{stat.label}</p>
+                </motion.div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+}

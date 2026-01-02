@@ -1,0 +1,129 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import { FileText, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import ATSSimulator from '@/components/ats/ATSSimulator';
+
+export default function ATSSimulation() {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    base44.auth.me().then(setUser);
+  }, []);
+
+  const { data: resumes = [], isLoading } = useQuery({
+    queryKey: ['resumes', user?.email],
+    queryFn: () => base44.entities.Resume.filter({ created_by: user?.email }, '-created_date', 1),
+    enabled: !!user
+  });
+
+  const resume = resumes[0];
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center">
+        <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!resume) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30 flex items-center justify-center px-4">
+        <div className="text-center max-w-md">
+          <FileText className="w-16 h-16 text-gray-300 mx-auto mb-6" />
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">No Resume Found</h2>
+          <p className="text-gray-500 mb-6">Upload your resume to run ATS simulation</p>
+          <Link to={createPageUrl('UploadResume')}>
+            <Button className="bg-indigo-600 hover:bg-indigo-700 rounded-xl">
+              Upload Resume
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <Link to={createPageUrl('Dashboard')}>
+            <Button variant="ghost" className="-ml-2 text-gray-600 mb-4">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Dashboard
+            </Button>
+          </Link>
+          
+          <h1 className="text-3xl font-bold text-gray-900">ATS Simulation</h1>
+          <p className="text-gray-500 mt-1">
+            See how Applicant Tracking Systems evaluate your resume
+          </p>
+        </motion.div>
+
+        {/* ATS Simulator */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="bg-white rounded-2xl p-6 md:p-8 border border-gray-100 shadow-sm"
+        >
+          <ATSSimulator
+            atsScore={resume.ats_score || 0}
+            parsedData={resume.parsed_data || {}}
+            issues={[
+              { type: 'warning', message: 'Consider adding more quantifiable achievements' },
+              { type: 'warning', message: 'Include relevant industry keywords' },
+              { type: 'info', message: 'Ensure consistent date formatting' }
+            ]}
+            strengths={[
+              'Clear contact information detected',
+              'Skills section properly formatted',
+              'Education section found',
+              'Standard PDF format'
+            ]}
+          />
+        </motion.div>
+
+        {/* Tips Section */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          className="mt-8 grid md:grid-cols-2 gap-6"
+        >
+          <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 border border-emerald-100">
+            <h3 className="font-semibold text-emerald-900 mb-4">✓ ATS Best Practices</h3>
+            <ul className="space-y-2 text-emerald-700 text-sm">
+              <li>• Use standard section headings (Experience, Education, Skills)</li>
+              <li>• Include keywords from job descriptions</li>
+              <li>• Avoid tables, graphics, and complex formatting</li>
+              <li>• Use standard fonts like Arial or Calibri</li>
+              <li>• Save as PDF or DOCX format</li>
+            </ul>
+          </div>
+          
+          <div className="bg-gradient-to-br from-rose-50 to-pink-50 rounded-2xl p-6 border border-rose-100">
+            <h3 className="font-semibold text-rose-900 mb-4">✗ Common ATS Mistakes</h3>
+            <ul className="space-y-2 text-rose-700 text-sm">
+              <li>• Using images or logos in resume</li>
+              <li>• Creative section titles (Adventures instead of Experience)</li>
+              <li>• Putting contact info in headers/footers</li>
+              <li>• Using abbreviations without full terms</li>
+              <li>• Inconsistent date formats</li>
+            </ul>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

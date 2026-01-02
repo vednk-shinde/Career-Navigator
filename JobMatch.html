@@ -1,0 +1,268 @@
+import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { base44 } from '@/api/base44Client';
+import { Link } from 'react-router-dom';
+import { createPageUrl } from '@/utils';
+import {
+  Search, Filter, Briefcase, TrendingUp, RefreshCw,
+  ChevronDown, Sparkles, Loader2
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import JobMatchCard from '@/components/jobs/JobMatchCard';
+
+export default function JobMatching() {
+  const [user, setUser] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [levelFilter, setLevelFilter] = useState('all');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    base44.auth.me().then(setUser);
+  }, []);
+
+  const { data: resumes = [] } = useQuery({
+    queryKey: ['resumes', user?.email],
+    queryFn: () => base44.entities.Resume.filter({ created_by: user?.email }, '-created_date', 1),
+    enabled: !!user
+  });
+
+  const { data: jobRoles = [], isLoading: rolesLoading } = useQuery({
+    queryKey: ['jobRoles'],
+    queryFn: () => base44.entities.JobRole.list()
+  });
+
+  const { data: jobMatches = [], isLoading: matchesLoading } = useQuery({
+    queryKey: ['jobMatches', user?.email],
+    queryFn: () => base44.entities.JobMatch.filter({ created_by: user?.email }),
+    enabled: !!user
+  });
+
+  const resume = resumes[0];
+  const userSkills = resume?.parsed_data?.skills || [];
+
+  const generateMatches = async () => {
+    if (!resume || jobRoles.length === 0) return;
+    
+    setIsGenerating(true);
+    
+    // Delete existing matches
+    for (const match of jobMatches) {
+      await base44.entities.JobMatch.delete(match.id);
+    }
+
+    // Generate matches for each job role
+    for (const role of jobRoles) {
+      const requiredSkills = role.required_skills || [];
+      const matchedSkills = [];
+      const missingSkills = [];
+
+      for (const reqSkill of requiredSkills) {
+        const skillName = reqSkill.skill.toLowerCase();
+        const isMatched = userSkills.some(s => s.toLowerCase().includes(skillName) || skillName.includes(s.toLowerCase()));
+        
+        if (isMatched) {
+          matchedSkills.push(reqSkill.skill);
+        } else {
+          missingSkills.push({
+            skill: reqSkill.skill,
+            priority: reqSkill.priority || 'important',
+            learning_resources: []
+          });
+        }
+      }
+
+      // Calculate weighted match percentage
+      let totalWeight = requiredSkills.reduce((sum, s) => sum + (s.weight || 1), 0);
+      let matchedWeight = requiredSkills
+        .filter(s => matchedSkills.includes(s.skill))
+        .reduce((sum, s) => sum + (s.weight || 1), 0);
+      
+      const matchPercentage = totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : 0;
+
+      await base44.entities.JobMatch.create({
+        resume_id: resume.id,
+        job_role_id: role.id,
+        match_percentage: matchPercentage,
+        matched_skills: matchedSkills,
+        missing_skills: missingSkills,
+        improvement_suggestions: []
+      });
+    }
+
+    queryClient.invalidateQueries(['jobMatches']);
+    setIsGenerating(false);
+  };
+
+  const getMatchForRole = (roleId) => {
+    return jobMatches.find(m => m.job_role_id === roleId);
+  };
+
+  const categories = [...new Set(jobRoles.map(r => r.category))];
+  const levels = [...new Set(jobRoles.map(r => r.experience_level))];
+
+  const filteredRoles = jobRoles
+    .filter(role => {
+      const matchesSearch = role.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          role.description?.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = categoryFilter === 'all' || role.category === categoryFilter;
+      const matchesLevel = levelFilter === 'all' || role.experience_level === levelFilter;
+      return matchesSearch && matchesCategory && matchesLevel;
+    })
+    .sort((a, b) => {
+      const matchA = getMatchForRole(a.id)?.match_percentage || 0;
+      const matchB = getMatchForRole(b.id)?.match_percentage || 0;
+      return matchB - matchA;
+    });
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-indigo-50/30">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-8"
+        >
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+              <h1 className="text-3xl font-bold text-gray-900">Job Matching</h1>
+              <p className="text-gray-500 mt-1">Find roles that match your skills and experience</p>
+            </div>
+            <Button
+              onClick={generateMatches}
+              disabled={!resume || isGenerating}
+              className="bg-indigo-600 hover:bg-indigo-700 rounded-xl"
+            >
+              {isGenerating ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Analyzing...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4 mr-2" />
+                  {jobMatches.length > 0 ? 'Re-analyze Matches' : 'Generate Matches'}
+                </>
+              )}
+            </Button>
+          </div>
+        </motion.div>
+
+        {/* Filters */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1 }}
+          className="bg-white rounded-2xl p-4 mb-6 border border-gray-100 shadow-sm"
+        >
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <Input
+                placeholder="Search job roles..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 h-11 rounded-xl border-gray-200"
+              />
+            </div>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="w-full md:w-48 h-11 rounded-xl">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {categories.map(cat => (
+                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={levelFilter} onValueChange={setLevelFilter}>
+              <SelectTrigger className="w-full md:w-48 h-11 rounded-xl">
+                <SelectValue placeholder="Experience Level" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Levels</SelectItem>
+                {levels.map(level => (
+                  <SelectItem key={level} value={level}>{level}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </motion.div>
+
+        {/* Stats Bar */}
+        {jobMatches.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="grid grid-cols-3 gap-4 mb-6"
+          >
+            <div className="bg-emerald-50 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-emerald-700">
+                {jobMatches.filter(m => m.match_percentage >= 70).length}
+              </p>
+              <p className="text-sm text-emerald-600">Great Matches (70%+)</p>
+            </div>
+            <div className="bg-amber-50 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-amber-700">
+                {jobMatches.filter(m => m.match_percentage >= 40 && m.match_percentage < 70).length}
+              </p>
+              <p className="text-sm text-amber-600">Potential Matches</p>
+            </div>
+            <div className="bg-indigo-50 rounded-xl p-4 text-center">
+              <p className="text-2xl font-bold text-indigo-700">
+                {Math.round(jobMatches.reduce((sum, m) => sum + m.match_percentage, 0) / Math.max(1, jobMatches.length))}%
+              </p>
+              <p className="text-sm text-indigo-600">Average Match</p>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Job Cards */}
+        {rolesLoading || matchesLoading ? (
+          <div className="flex items-center justify-center py-20">
+            <RefreshCw className="w-8 h-8 text-indigo-600 animate-spin" />
+          </div>
+        ) : filteredRoles.length > 0 ? (
+          <div className="space-y-4">
+            {filteredRoles.map((role, idx) => {
+              const match = getMatchForRole(role.id);
+              return (
+                <Link key={role.id} to={createPageUrl(`JobDetails?id=${role.id}`)}>
+                  <JobMatchCard
+                    jobRole={role}
+                    matchPercentage={match?.match_percentage || 0}
+                    matchedSkills={match?.matched_skills || []}
+                    missingSkills={match?.missing_skills || []}
+                    index={idx}
+                  />
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="text-center py-20 bg-white rounded-2xl border-2 border-dashed border-gray-200"
+          >
+            <Briefcase className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+            <h3 className="text-xl font-semibold text-gray-600 mb-2">No Job Roles Found</h3>
+            <p className="text-gray-500">Try adjusting your search or filters</p>
+          </motion.div>
+        )}
+      </div>
+    </div>
+  );
+}
